@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atlas</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f5; --card: #fff; --text: #1d2521; --muted: #5b6761;
+      --line: #d9dfda; --accent: #17694a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #141816; --card: #1e2421; --text: #e8edea; --muted: #a0ada6;
+        --line: #343d38; --accent: #7acca6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 1040px; margin: 0 auto; padding: 40px 20px; }
+    h1 { margin: 0 0 20px; font-size: 2rem; }
+    h2 { margin: 0 0 4px; font-size: 1.15rem; line-height: 1.3; }
+    h3 { margin: 16px 0 4px; font-size: .9rem; }
+    p { margin: 0; overflow-wrap: anywhere; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .tabs button {
+      padding: 10px 16px; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent;
+      background: none; color: var(--muted); font: inherit; cursor: pointer;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+    .card { padding: 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+    .muted { color: var(--muted); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Atlas</h1>
+
+  <div class="tabs" role="tablist" aria-label="Browse">
+    <button type="button" role="tab" id="tab-recipes" aria-controls="panel-recipes" aria-selected="true">Recipes</button>
+    <button type="button" role="tab" id="tab-dishes" aria-controls="panel-dishes" aria-selected="false" tabindex="-1">Dishes</button>
+    <button type="button" role="tab" id="tab-cuisines" aria-controls="panel-cuisines" aria-selected="false" tabindex="-1">Cuisines</button>
+  </div>
+
+  <section id="panel-recipes" role="tabpanel" aria-labelledby="tab-recipes" tabindex="0">
+    <div class="cards">
+      {% for recipe in recipes %}
+        <article class="card">
+          <h2>{{ recipe.title }}</h2>
+          <p class="muted">{{ recipe.dish.name }}, {{ recipe.dish.cuisine.name }}</p>
+          <h3>Ingredients</h3>
+          <p>{{ recipe.ingredients|linebreaksbr }}</p>
+          <h3>Instructions</h3>
+          <p>{{ recipe.instructions|linebreaksbr }}</p>
+        </article>
+      {% empty %}
+        <p class="muted">No recipes yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="panel-dishes" role="tabpanel" aria-labelledby="tab-dishes" tabindex="0" hidden>
+    <div class="cards">
+      {% for dish in dishes %}
+        <article class="card">
+          <h2>{{ dish.name }}</h2>
+          <p class="muted">{{ dish.cuisine.name }}</p>
+          <h3>Recipes</h3>
+          {% for recipe in dish.recipes.all %}<p>{{ recipe.title }}</p>{% empty %}<p class="muted">No recipes yet.</p>{% endfor %}
+        </article>
+      {% empty %}
+        <p class="muted">No dishes yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="panel-cuisines" role="tabpanel" aria-labelledby="tab-cuisines" tabindex="0" hidden>
+    <div class="cards">
+      {% for cuisine in cuisines %}
+        <article class="card">
+          <h2>{{ cuisine.name }}</h2>
+          <h3>Dishes</h3>
+          {% for dish in cuisine.dishes.all %}<p>{{ dish.name }}</p>{% empty %}<p class="muted">No dishes yet.</p>{% endfor %}
+        </article>
+      {% empty %}
+        <p class="muted">No cuisines yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+
+<script>
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+  // Differs from the panel ids so the browser doesn't jump to or focus the panel.
+  const hashFor = tab => '#' + tab.id.replace('tab-', '');
+
+  function select(tab) {
+    for (const t of tabs) {
+      const active = t === tab;
+      t.setAttribute('aria-selected', active);
+      t.tabIndex = active ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !active;
+    }
+  }
+
+  // Keep the open tab in the URL so refreshing or sharing the link preserves it.
+  function open(tab) {
+    select(tab);
+    history.replaceState(null, '', hashFor(tab));
+  }
+
+  function selectFromUrl() {
+    select(tabs.find(t => hashFor(t) === location.hash) || tabs[0]);
+  }
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => open(tab));
+    tab.addEventListener('keydown', event => {
+      const target = {
+        ArrowRight: (i + 1) % tabs.length,
+        ArrowLeft: (i - 1 + tabs.length) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      open(tabs[target]);
+      tabs[target].focus();
+    });
+  });
+
+  window.addEventListener('hashchange', selectFromUrl);
+  selectFromUrl();
+</script>
+</body>
+</html>
